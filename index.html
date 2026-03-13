@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinReg Dashboard — Signaux Achat/Vente</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d2e;
+      --surface2: #252840;
+      --border: #2e3250;
+      --text: #e2e8f0;
+      --text-dim: #8892a4;
+      --green-strong: #00e676;
+      --green-light: #69f0ae;
+      --green-bg: rgba(0,230,118,0.10);
+      --green-border: rgba(0,230,118,0.30);
+      --red-strong: #ff1744;
+      --red-light: #ff6e6e;
+      --red-bg: rgba(255,23,68,0.10);
+      --red-border: rgba(255,23,68,0.30);
+      --neutral-bg: rgba(255,255,255,0.04);
+      --neutral-border: #2e3250;
+      --yellow: #ffd740;
+      --blue: #448aff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { font-size: 22px; }
+    .logo-text { font-size: 18px; font-weight: 700; color: var(--text); }
+    .logo-sub { font-size: 12px; color: var(--text-dim); }
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green-strong);
+      box-shadow: 0 0 6px var(--green-strong);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+    .last-update { font-size: 12px; color: var(--text-dim); }
+    .refresh-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all .15s;
+    }
+    .refresh-btn:hover { background: var(--border); }
+
+    /* ── STATS BAR ── */
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      padding: 16px 24px;
+      flex-wrap: wrap;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 20px;
+      min-width: 120px;
+      flex: 1;
+    }
+    .stat-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .6px; }
+    .stat-value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .stat-card.achat3 { border-color: var(--green-border); background: var(--green-bg); }
+    .stat-card.achat3 .stat-value { color: var(--green-strong); }
+    .stat-card.achat2 { border-color: rgba(105,240,174,0.25); background: rgba(105,240,174,0.07); }
+    .stat-card.achat2 .stat-value { color: var(--green-light); }
+    .stat-card.vente3 { border-color: var(--red-border); background: var(--red-bg); }
+    .stat-card.vente3 .stat-value { color: var(--red-strong); }
+    .stat-card.vente2 { border-color: rgba(255,110,110,0.25); background: rgba(255,110,110,0.07); }
+    .stat-card.vente2 .stat-value { color: var(--red-light); }
+    .stat-card.neutre .stat-value { color: var(--text-dim); }
+
+    /* ── FILTERS ── */
+    .filters {
+      padding: 0 24px 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-label { font-size: 12px; color: var(--text-dim); margin-right: 4px; }
+    .filter-btn {
+      padding: 5px 14px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 12px;
+      transition: all .15s;
+    }
+    .filter-btn:hover { border-color: var(--blue); color: var(--text); }
+    .filter-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .filter-btn.active-green { background: var(--green-strong); border-color: var(--green-strong); color: #000; }
+    .filter-btn.active-red { background: var(--red-strong); border-color: var(--red-strong); color: #fff; }
+
+    /* ── MAIN TABLE ── */
+    .table-wrapper {
+      padding: 0 24px 24px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    thead tr {
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      padding: 10px 14px;
+      text-align: right;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      white-space: nowrap;
+    }
+    th:first-child, th:nth-child(2) { text-align: left; }
+    td {
+      padding: 11px 14px;
+      text-align: right;
+      border-bottom: 1px solid rgba(46,50,80,.5);
+      white-space: nowrap;
+    }
+    td:first-child, td:nth-child(2) { text-align: left; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr { transition: background .1s; }
+    tbody tr:hover { background: var(--surface2); }
+
+    /* Signal rows */
+    tr.signal-achat3 { background: var(--green-bg) !important; border-left: 3px solid var(--green-strong); }
+    tr.signal-achat3:hover { background: rgba(0,230,118,0.15) !important; }
+    tr.signal-achat2 { background: rgba(105,240,174,0.06) !important; border-left: 3px solid var(--green-light); }
+    tr.signal-achat2:hover { background: rgba(105,240,174,0.10) !important; }
+    tr.signal-vente3 { background: var(--red-bg) !important; border-left: 3px solid var(--red-strong); }
+    tr.signal-vente3:hover { background: rgba(255,23,68,0.15) !important; }
+    tr.signal-vente2 { background: rgba(255,110,110,0.05) !important; border-left: 3px solid var(--red-light); }
+    tr.signal-vente2:hover { background: rgba(255,110,110,0.09) !important; }
+
+    .ticker {
+      font-family: 'Courier New', monospace;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--blue);
+    }
+    .company { color: var(--text-dim); font-size: 12px; }
+    .price { font-weight: 600; font-size: 14px; }
+
+    /* Badge signal */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-achat3 { background: var(--green-bg); color: var(--green-strong); border: 1px solid var(--green-border); }
+    .badge-achat2 { background: rgba(105,240,174,0.08); color: var(--green-light); border: 1px solid rgba(105,240,174,0.25); }
+    .badge-vente3 { background: var(--red-bg); color: var(--red-strong); border: 1px solid var(--red-border); }
+    .badge-vente2 { background: rgba(255,110,110,0.08); color: var(--red-light); border: 1px solid rgba(255,110,110,0.25); }
+    .badge-neutre { background: var(--neutral-bg); color: var(--text-dim); border: 1px solid var(--neutral-border); }
+
+    /* Gauge bar */
+    .gauge-wrap { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+    .gauge {
+      width: 80px; height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: visible;
+      position: relative;
+    }
+    .gauge-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width .3s;
+    }
+    .gauge-marker {
+      position: absolute;
+      top: -3px;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      transform: translateX(-50%);
+      border: 2px solid var(--bg);
+    }
+    .gauge-pct { font-size: 11px; color: var(--text-dim); min-width: 36px; text-align: right; }
+
+    /* Sigma values */
+    .sigma-neg3 { color: var(--green-strong); font-weight: 600; }
+    .sigma-neg2 { color: var(--green-light); }
+    .sigma-pos2 { color: var(--red-light); }
+    .sigma-pos3 { color: var(--red-strong); font-weight: 600; }
+    .sigma-center { color: var(--text-dim); font-size: 12px; }
+
+
+    /* Loading / Error */
+    .loading {
+      text-align: center;
+      padding: 60px 24px;
+      color: var(--text-dim);
+    }
+    .loading-spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-msg {
+      text-align: center; padding: 40px 24px;
+      color: var(--red-light);
+    }
+    .error-msg a { color: var(--blue); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .stats-bar { padding: 12px; }
+      .table-wrapper { padding: 0 12px 20px; }
+      .filters { padding: 0 12px 10px; }
+      header { padding: 10px 12px; }
+      th, td { padding: 8px 10px; font-size: 12px; }
+      .gauge { width: 50px; }
+    }
+
+    /* ── MINI CHART (position bar) ── */
+    .position-bar {
+      width: 100px;
+      height: 16px;
+      background: linear-gradient(to right,
+        rgba(0,230,118,0.6) 0%,
+        rgba(0,230,118,0.2) 25%,
+        rgba(255,255,255,0.08) 35%,
+        rgba(255,255,255,0.08) 65%,
+        rgba(255,110,110,0.2) 75%,
+        rgba(255,23,68,0.6) 100%
+      );
+      border-radius: 8px;
+      position: relative;
+      border: 1px solid var(--border);
+    }
+    .position-cursor {
+      position: absolute;
+      top: -3px;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      transform: translateX(-50%);
+      border: 2px solid #fff;
+      box-shadow: 0 0 6px rgba(0,0,0,.5);
+    }
+
+    /* Sort indicator */
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: var(--text); }
+    th.sort-asc::after { content: " ▲"; font-size: 9px; }
+    th.sort-desc::after { content: " ▼"; font-size: 9px; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <span class="logo-icon">📈</span>
+    <div>
+      <div class="logo-text">LinReg Dashboard</div>
+      <div class="logo-sub">Signaux Régression Linéaire ±2σ / ±3σ</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="last-update" id="lastUpdate">Chargement…</span>
+    <button class="refresh-btn" onclick="loadData()">↻ Actualiser</button>
+  </div>
+</header>
+
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-card achat3">
+    <div class="stat-label">🟢 ACHAT FORT −3σ</div>
+    <div class="stat-value" id="cnt-achat3">—</div>
+  </div>
+  <div class="stat-card achat2">
+    <div class="stat-label">🟩 ACHAT −2σ</div>
+    <div class="stat-value" id="cnt-achat2">—</div>
+  </div>
+  <div class="stat-card neutre">
+    <div class="stat-label">⚪ NEUTRE</div>
+    <div class="stat-value" id="cnt-neutre">—</div>
+  </div>
+  <div class="stat-card vente2">
+    <div class="stat-label">🟥 VENTE +2σ</div>
+    <div class="stat-value" id="cnt-vente2">—</div>
+  </div>
+  <div class="stat-card vente3">
+    <div class="stat-label">🔴 VENTE FORTE +3σ</div>
+    <div class="stat-value" id="cnt-vente3">—</div>
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="filters">
+  <span class="filter-label">Filtrer :</span>
+  <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">Toutes</button>
+  <button class="filter-btn" data-filter="achat3" onclick="setFilter('achat3',this)" style="color:var(--green-strong);border-color:var(--green-border)">🟢 Achat Fort −3σ</button>
+  <button class="filter-btn" data-filter="achat2" onclick="setFilter('achat2',this)" style="color:var(--green-light)">🟩 Achat −2σ</button>
+  <button class="filter-btn" data-filter="achat" onclick="setFilter('achat',this)">Tous Achats</button>
+  <button class="filter-btn" data-filter="vente3" onclick="setFilter('vente3',this)" style="color:var(--red-strong);border-color:var(--red-border)">🔴 Vente Forte +3σ</button>
+  <button class="filter-btn" data-filter="vente2" onclick="setFilter('vente2',this)" style="color:var(--red-light)">🟥 Vente +2σ</button>
+  <button class="filter-btn" data-filter="vente" onclick="setFilter('vente',this)">Toutes Ventes</button>
+  <button class="filter-btn" data-filter="neutre" onclick="setFilter('neutre',this)">⚪ Neutre</button>
+</div>
+
+<!-- TABLE -->
+<div class="table-wrapper">
+  <div id="tableContainer">
+    <div class="loading">
+      <div class="loading-spinner"></div>
+      Entrez votre Google Sheet ID et cliquez sur Connecter
+    </div>
+  </div>
+</div>
+
+<script>
+// ────────────────────────────────────────────
+// CONFIG
+// ────────────────────────────────────────────
+const DEFAULT_SHEET_ID = '1leZoN5nJBTRJivXDdROU5lVEAMd8qzKViDs2Ehuecbo';
+const SHEET_NAME = 'SUIVI';
+const REFRESH_MS = 120000; // 2 min
+
+let currentData = [];
+let currentFilter = 'all';
+let sortCol = null;
+let sortDir = 1;
+let refreshTimer = null;
+
+// ────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  loadData();
+});
+
+// ────────────────────────────────────────────
+// LOAD DATA FROM GOOGLE SHEETS CSV
+// ────────────────────────────────────────────
+async function loadData() {
+  const sheetId = DEFAULT_SHEET_ID;
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(SHEET_NAME)}`;
+
+  showLoading();
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    currentData = parseCSV(text);
+    renderTable();
+    updateStats();
+    updateLastUpdate();
+    scheduleRefresh();
+  } catch(e) {
+    showError(e);
+  }
+}
+
+// ────────────────────────────────────────────
+// CSV PARSER
+// Columns in Google Sheet SUIVI:
+//   col0: Ticker | col1: Société | col2: Cours Live
+//   col3: -3σ   | col4: -2σ     | col5: +2σ | col6: +3σ
+//   col7: Signal | col8: %/-2σ  | col9: %/+2σ
+// ────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.split('\n');
+  if (lines.length < 2) return [];
+
+  const rows = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const cells = parseCSVLine(lines[i]);
+    const ticker = clean(cells[0] || '');
+
+    // Valid ticker = 1-5 uppercase alphanum chars, no spaces
+    if (!ticker || ticker.length > 6 || !/^[A-Za-z0-9.^-]{1,6}$/.test(ticker)) continue;
+    // Must have a numeric cours
+    const cours = parseNum(cells[2] || '');
+    if (isNaN(cours) || cours <= 0) continue;
+
+    const s_n3    = parseNum(cells[3]);
+    const s_n2    = parseNum(cells[4]);
+    const s_p2    = parseNum(cells[5]);
+    const s_p3    = parseNum(cells[6]);
+    const signal  = clean(cells[7] || '');
+    const pct_n2  = parseNum(cells[8]);
+    const pct_p2  = parseNum(cells[9]);
+
+    // Determine which sigma is higher (handle possible swapped columns)
+    const hi2 = (!isNaN(s_p2) && !isNaN(s_p3)) ? Math.max(s_p2, s_p3) : (s_p2 || s_p3);
+    const lo2 = (!isNaN(s_p2) && !isNaN(s_p3)) ? Math.min(s_p2, s_p3) : null;
+
+    rows.push({
+      ticker,
+      company: clean(cells[1] || ''),
+      cours,
+      s_n3, s_n2,
+      s_p2: lo2 !== null ? lo2 : s_p2,   // +2σ (lower upper band)
+      s_p3: hi2,                           // +3σ (higher upper band)
+      signal,
+      pct_n2, pct_p2
+    });
+  }
+  return rows;
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { inQ = !inQ; continue; }
+    if (c === ',' && !inQ) { result.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  result.push(cur);
+  return result;
+}
+
+function clean(s) {
+  return s.replace(/^"+|"+$/g, '').trim();
+}
+
+function parseNum(s) {
+  if (!s) return NaN;
+  // Remove quotes, spaces, non-breaking spaces
+  let v = s.replace(/[" \u00a0]/g, '').replace(',', '.');
+  // Remove currency symbols
+  v = v.replace(/[€$£%]/g, '');
+  return parseFloat(v);
+}
+
+// ────────────────────────────────────────────
+// DETERMINE SIGNAL — priorité au texte du tableau
+// ────────────────────────────────────────────
+function getSignalInfo(row) {
+  const sig = (row.signal || '').toLowerCase().replace(/\s+/g, '');
+
+  // Parse signal text from the sheet (e.g. "🔴 VENTE +3σ", "🟢 ACHAT -3σ", "⚪ NEUTRE")
+  const isAchat = sig.includes('achat') || sig.includes('buy') || sig.includes('▶');
+  const isVente = sig.includes('vente') || sig.includes('sell');
+  const is3     = sig.includes('3') || sig.includes('3σ');
+  const is2     = sig.includes('2') || sig.includes('2σ');
+
+  if (isAchat && is3)
+    return { label: '🟢 ACHAT −3σ', type: 'achat3', cls: 'badge-achat3', rowCls: 'signal-achat3' };
+  if (isAchat && is2)
+    return { label: '🟩 ACHAT −2σ', type: 'achat2', cls: 'badge-achat2', rowCls: 'signal-achat2' };
+  if (isAchat)
+    return { label: '🟩 ACHAT', type: 'achat2', cls: 'badge-achat2', rowCls: 'signal-achat2' };
+  if (isVente && is3)
+    return { label: '🔴 VENTE +3σ', type: 'vente3', cls: 'badge-vente3', rowCls: 'signal-vente3' };
+  if (isVente && is2)
+    return { label: '🟥 VENTE +2σ', type: 'vente2', cls: 'badge-vente2', rowCls: 'signal-vente2' };
+  if (isVente)
+    return { label: '🟥 VENTE', type: 'vente2', cls: 'badge-vente2', rowCls: 'signal-vente2' };
+
+  // Fallback: compare cours vs bands
+  const { cours, s_n3, s_n2, s_p2, s_p3 } = row;
+  if (cours && s_n3 && cours <= s_n3)
+    return { label: '🟢 ACHAT −3σ', type: 'achat3', cls: 'badge-achat3', rowCls: 'signal-achat3' };
+  if (cours && s_n2 && cours <= s_n2)
+    return { label: '🟩 ACHAT −2σ', type: 'achat2', cls: 'badge-achat2', rowCls: 'signal-achat2' };
+  if (cours && s_p3 && cours >= s_p3)
+    return { label: '🔴 VENTE +3σ', type: 'vente3', cls: 'badge-vente3', rowCls: 'signal-vente3' };
+  if (cours && s_p2 && cours >= s_p2)
+    return { label: '🟥 VENTE +2σ', type: 'vente2', cls: 'badge-vente2', rowCls: 'signal-vente2' };
+
+  return { label: '⚪ Neutre', type: 'neutre', cls: 'badge-neutre', rowCls: '' };
+}
+
+// ────────────────────────────────────────────
+// POSITION IN CHANNEL (0-100%)
+// ────────────────────────────────────────────
+function getPosition(row) {
+  const { cours, s_n3, s_p3 } = row;
+  if (!cours || !s_n3 || !s_p3 || s_p3 <= s_n3) return null;
+  let pct = (cours - s_n3) / (s_p3 - s_n3) * 100;
+  return Math.max(0, Math.min(100, pct));
+}
+
+// ────────────────────────────────────────────
+// FORMAT
+// ────────────────────────────────────────────
+function fmt(n, dec = 2) {
+  if (n === null || n === undefined || isNaN(n)) return '<span style="color:var(--text-dim)">—</span>';
+  return n.toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function fmtPct(n) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  const sign = n >= 0 ? '+' : '';
+  const col = n > 0 ? 'var(--red-light)' : 'var(--green-light)';
+  return `<span style="color:${col}">${sign}${n.toFixed(1)}%</span>`;
+}
+
+// ────────────────────────────────────────────
+// RENDER TABLE
+// ────────────────────────────────────────────
+function renderTable() {
+  if (!currentData.length) {
+    document.getElementById('tableContainer').innerHTML =
+      `<div class="error-msg">Aucune donnée trouvée. Vérifiez que l'onglet <strong>SUIVI</strong> existe et que le Sheet est publié.</div>`;
+    return;
+  }
+
+  let rows = [...currentData];
+
+  // Filter
+  if (currentFilter !== 'all') {
+    rows = rows.filter(r => {
+      const sig = getSignalInfo(r).type;
+      if (currentFilter === 'achat') return sig === 'achat3' || sig === 'achat2';
+      if (currentFilter === 'vente') return sig === 'vente3' || sig === 'vente2';
+      return sig === currentFilter;
+    });
+  }
+
+  // Sort
+  if (sortCol !== null) {
+    rows.sort((a, b) => {
+      let va = sortCol === 'signal' ? getSignalInfo(a).type : (a[sortCol] ?? -Infinity);
+      let vb = sortCol === 'signal' ? getSignalInfo(b).type : (b[sortCol] ?? -Infinity);
+      if (typeof va === 'string') return sortDir * va.localeCompare(vb);
+      return sortDir * (va - vb);
+    });
+  }
+
+  const tbody = rows.map(r => {
+    const sig = getSignalInfo(r);
+    const pos = getPosition(r);
+
+    // Color for position cursor
+    let cursorColor = '#888';
+    if (pos !== null) {
+      if (pos <= 15) cursorColor = '#00e676';
+      else if (pos <= 30) cursorColor = '#69f0ae';
+      else if (pos >= 85) cursorColor = '#ff1744';
+      else if (pos >= 70) cursorColor = '#ff6e6e';
+      else cursorColor = '#fff';
+    }
+
+    const posBar = pos !== null
+      ? `<div class="position-bar" title="Position dans le canal: ${pos.toFixed(0)}%">
+           <div class="position-cursor" style="left:${pos}%;background:${cursorColor}"></div>
+         </div>`
+      : '—';
+
+    return `<tr class="${sig.rowCls}">
+      <td><span class="ticker">${r.ticker}</span></td>
+      <td><span class="company">${r.company || '—'}</span></td>
+      <td><span class="price">${fmt(r.cours)}</span></td>
+      <td class="sigma-neg3">${fmt(r.s_n3)}</td>
+      <td class="sigma-neg2">${fmt(r.s_n2)}</td>
+      <td class="sigma-pos2">${fmt(r.s_p2)}</td>
+      <td class="sigma-pos3">${fmt(r.s_p3)}</td>
+      <td><span class="badge ${sig.cls}">${sig.label}</span></td>
+      <td>${fmtPct(r.pct_n2)}</td>
+      <td>${fmtPct(r.pct_p2)}</td>
+      <td>${posBar}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('tableContainer').innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortBy('ticker')">Ticker</th>
+          <th>Société</th>
+          <th class="sortable" onclick="sortBy('cours')">Cours Live</th>
+          <th class="sortable sigma-neg3" onclick="sortBy('s_n3')">−3σ 🟢 Achat</th>
+          <th class="sortable sigma-neg2" onclick="sortBy('s_n2')">−2σ</th>
+          <th class="sortable sigma-pos2" onclick="sortBy('s_p2')">+2σ</th>
+          <th class="sortable sigma-pos3" onclick="sortBy('s_p3')">+3σ 🔴 Vente</th>
+          <th class="sortable" onclick="sortBy('signal')">Signal</th>
+          <th class="sortable" onclick="sortBy('pct_n2')">% / −2σ</th>
+          <th class="sortable" onclick="sortBy('pct_p2')">% / +2σ</th>
+          <th>Position Canal</th>
+        </tr>
+      </thead>
+      <tbody>${tbody}</tbody>
+    </table>
+    ${rows.length === 0 ? '<div style="text-align:center;padding:30px;color:var(--text-dim)">Aucune action ne correspond au filtre sélectionné.</div>' : ''}
+  `;
+}
+
+// ────────────────────────────────────────────
+// STATS
+// ────────────────────────────────────────────
+function updateStats() {
+  const counts = { achat3: 0, achat2: 0, neutre: 0, vente2: 0, vente3: 0 };
+  currentData.forEach(r => {
+    const t = getSignalInfo(r).type;
+    if (counts[t] !== undefined) counts[t]++;
+    else counts.neutre++;
+  });
+  document.getElementById('cnt-achat3').textContent = counts.achat3;
+  document.getElementById('cnt-achat2').textContent = counts.achat2;
+  document.getElementById('cnt-neutre').textContent = counts.neutre;
+  document.getElementById('cnt-vente2').textContent = counts.vente2;
+  document.getElementById('cnt-vente3').textContent = counts.vente3;
+}
+
+// ────────────────────────────────────────────
+// FILTERS & SORT
+// ────────────────────────────────────────────
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active', 'active-green', 'active-red'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+function sortBy(col) {
+  if (sortCol === col) sortDir *= -1;
+  else { sortCol = col; sortDir = 1; }
+  // Update header classes
+  document.querySelectorAll('th.sortable').forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+  });
+  renderTable();
+}
+
+// ────────────────────────────────────────────
+// LOADING / ERROR
+// ────────────────────────────────────────────
+function showLoading() {
+  document.getElementById('tableContainer').innerHTML = `
+    <div class="loading">
+      <div class="loading-spinner"></div>
+      Chargement des données depuis Google Sheets…
+    </div>`;
+  document.getElementById('lastUpdate').textContent = 'Chargement…';
+  document.getElementById('statusDot').style.background = 'var(--yellow)';
+  document.getElementById('statusDot').style.boxShadow = '0 0 6px var(--yellow)';
+}
+
+function showError(e) {
+  document.getElementById('tableContainer').innerHTML = `
+    <div class="error-msg">
+      <p>⚠️ Impossible de charger les données</p>
+      <p style="font-size:12px;margin-top:8px;color:var(--text-dim)">${e.message}</p>
+      <p style="font-size:12px;margin-top:8px">
+        Vérifiez que votre Google Sheet est publié :<br>
+        <strong>Fichier → Partager → Publier sur le web → SUIVI → CSV → Publier</strong>
+      </p>
+    </div>`;
+  document.getElementById('lastUpdate').textContent = 'Erreur';
+  document.getElementById('statusDot').style.background = 'var(--red-strong)';
+  document.getElementById('statusDot').style.boxShadow = '0 0 6px var(--red-strong)';
+}
+
+function updateLastUpdate() {
+  const now = new Date();
+  document.getElementById('lastUpdate').textContent =
+    `Mis à jour ${now.toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+  document.getElementById('statusDot').style.background = 'var(--green-strong)';
+  document.getElementById('statusDot').style.boxShadow = '0 0 6px var(--green-strong)';
+}
+
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(loadData, REFRESH_MS);
+}
+</script>
+</body>
+</html>
